@@ -1,0 +1,117 @@
+-- ============================================================
+-- BLOCK 5 / MILESTONE 5  (Week 13)  Concurrency control demonstrations
+-- File: 12_concurrency_demos.sql   (MANUAL: NOT part of run_all.sql)
+--
+-- These demos need TWO sessions at the same time. Open two terminals:
+--     mysql -u root -p ecommerce_adbms        (call them SESSION A and SESSION B)
+-- and execute the numbered steps in the order given, switching terminals as
+-- labelled. Never run this file as one script.
+-- Take a screenshot/paste of each outcome into reports/block5_report.md (section 7).
+--
+-- Test row used everywhere:
+--     inventory product_id = 2, warehouse 'WH-NBO-01'  (stock must be > 5)
+-- ============================================================
+
+-- ============================================================
+-- DEMO 1  LOST UPDATE (no locking, read-modify-write in the application)
+-- Expected: the final stock is 1 lower than it should be -> one update was LOST
+-- ============================================================
+-- [A] 1. SET autocommit = 0; START TRANSACTION;
+-- [A] 2. SELECT quantity_available INTO @q FROM inventory WHERE product_id=2 AND warehouse_code='WH-NBO-01';
+-- [B] 3. SET autocommit = 0; START TRANSACTION;
+-- [B] 4. SELECT quantity_available INTO @q FROM inventory WHERE product_id=2 AND warehouse_code='WH-NBO-01';
+-- [A] 5. UPDATE inventory SET quantity_available = @q - 1 WHERE product_id=2 AND warehouse_code='WH-NBO-01';
+-- [A] 6. COMMIT;
+-- [B] 7. UPDATE inventory SET quantity_available = @q - 1 WHERE product_id=2 AND warehouse_code='WH-NBO-01';
+-- [B] 8. COMMIT;
+-- [A] 9. SELECT quantity_available FROM inventory WHERE product_id=2 AND warehouse_code='WH-NBO-01';
+--        => original-1, but TWO units were sold. B overwrote A with a stale value.
+--
+-- NOTE: the relative form  SET quantity_available = quantity_available - 1  is safe
+-- even without FOR UPDATE, because the UPDATE itself takes an exclusive row lock
+-- and re-reads the current value. The bug appears only when the application
+-- computes the new value from an earlier plain SELECT.
+
+-- ============================================================
+-- DEMO 2  THE FIX: SELECT ... FOR UPDATE (pessimistic row locking)
+-- Expected: B's step blocks until A commits, then B sees A's result. No lost update.
+-- ============================================================
+-- [A] 1. START TRANSACTION;
+-- [A] 2. SELECT quantity_available INTO @q FROM inventory WHERE product_id=2 AND warehouse_code='WH-NBO-01' FOR UPDATE;
+-- [B] 3. START TRANSACTION;
+-- [B] 4. SELECT quantity_available INTO @q FROM inventory WHERE product_id=2 AND warehouse_code='WH-NBO-01' FOR UPDATE;
+--        => B WAITS (no output). While it waits, in A or a third session, run:
+--           SELECT * FROM performance_schema.data_lock_waits;     -- shows B waiting for A
+--           SELECT * FROM sys.innodb_lock_waits\G
+-- [A] 5. UPDATE inventory SET quantity_available = @q - 1 WHERE product_id=2 AND warehouse_code='WH-NBO-01';
+-- [A] 6. COMMIT;                 => B's SELECT now returns A's NEW value
+-- [B] 7. UPDATE inventory SET quantity_available = @q - 1 WHERE product_id=2 AND warehouse_code='WH-NBO-01';
+-- [B] 8. COMMIT;                 => stock dropped by exactly 2
+
+-- ============================================================
+-- DEMO 3  LOCK WAIT TIMEOUT (error 1205)
+-- ============================================================
+-- [A] 1. START TRANSACTION; UPDATE inventory SET quantity_available = quantity_available WHERE product_id=2 AND warehouse_code='WH-NBO-01';
+-- [B] 2. SET SESSION innodb_lock_wait_timeout = 5;
+-- [B] 3. UPDATE inventory SET reorder_level = reorder_level WHERE product_id=2 AND warehouse_code='WH-NBO-01';
+--        => after 5 s: ERROR 1205 (HY000): Lock wait timeout exceeded; try restarting transaction
+--        (the TRANSACTION is NOT rolled back automatically on 1205, only the statement)
+-- [A] 4. ROLLBACK;
+
+-- ============================================================
+-- DEMO 4  ISOLATION LEVELS
+-- 4a REPEATABLE READ (InnoDB default): the same SELECT returns the same value inside a transaction
+-- ============================================================
+-- [A] 1. SET SESSION TRANSACTION ISOLATION LEVEL REPEATABLE READ; START TRANSACTION;
+-- [A] 2. SELECT quantity_available FROM inventory WHERE product_id=2 AND warehouse_code='WH-NBO-01';   -- value X
+-- [B] 3. UPDATE inventory SET quantity_available = quantity_available + 10 WHERE product_id=2 AND warehouse_code='WH-NBO-01';   (autocommit on)
+-- [A] 4. SELECT quantity_available FROM inventory WHERE product_id=2 AND warehouse_code='WH-NBO-01';   -- still X (snapshot)
+-- [A] 5. COMMIT;  SELECT ...again;                                                                      -- now X+10
+--
+-- 4b READ COMMITTED: a NON-REPEATABLE READ becomes possible
+-- [A] 1. SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED; START TRANSACTION;
+-- [A] 2. SELECT quantity_available ...;     -- value X
+-- [B] 3. UPDATE ... + 10;                    (autocommit on)
+-- [A] 4. SELECT quantity_available ...;     -- X+10: the value changed inside ONE transaction
+-- [A] 5. COMMIT;
+--
+-- 4c PHANTOM READ check (range read)
+-- [A] 1. SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED; START TRANSACTION;
+-- [A] 2. SELECT COUNT(*) FROM orders WHERE user_id = 1;
+-- [B] 3. CALL sp_place_order(1, 1, 2, 'WH-NBO-01', 1, 'card', @o);
+-- [A] 4. SELECT COUNT(*) FROM orders WHERE user_id = 1;      -- +1 under READ COMMITTED (phantom row)
+--        repeat with REPEATABLE READ: the count stays the same inside A's transaction
+-- [A] 5. COMMIT;  SET SESSION TRANSACTION ISOLATION LEVEL REPEATABLE READ;
+
+-- ============================================================
+-- DEMO 5  DEADLOCK  (naive lock order) and its PREVENTION
+-- Setup (once, any session): product 1 must exist in BOTH warehouses
+--     INSERT INTO inventory (product_id, warehouse_code, quantity_available, reorder_level)
+--     VALUES (1, 'WH-MBA-01', 10, 5) ON DUPLICATE KEY UPDATE quantity_available = quantity_available;
+--
+-- 5a NAIVE: two transfers in opposite directions, each locks "its source" first
+-- [A] 1. START TRANSACTION;
+-- [A] 2. SELECT * FROM inventory WHERE product_id=1 AND warehouse_code='WH-NBO-01' FOR UPDATE;    -- A holds NBO
+-- [B] 3. START TRANSACTION;
+-- [B] 4. SELECT * FROM inventory WHERE product_id=1 AND warehouse_code='WH-MBA-01' FOR UPDATE;    -- B holds MBA
+-- [A] 5. SELECT * FROM inventory WHERE product_id=1 AND warehouse_code='WH-MBA-01' FOR UPDATE;    -- A waits for B
+-- [B] 6. SELECT * FROM inventory WHERE product_id=1 AND warehouse_code='WH-NBO-01' FOR UPDATE;    -- B waits for A = CYCLE
+--        => InnoDB detects the wait-for cycle at once and rolls back ONE transaction (the "victim"):
+--           ERROR 1213 (40001): Deadlock found when trying to get lock; try restarting transaction
+-- [any] 7. SHOW ENGINE INNODB STATUS\G      -- read the section "LATEST DETECTED DEADLOCK"
+-- [both] 8. ROLLBACK;
+--
+-- 5b PREVENTION: the stored procedure locks in ascending warehouse order
+-- [A] 1. CALL sp_transfer_stock(1, 'WH-NBO-01', 'WH-MBA-01', 1);
+-- [B] 2. CALL sp_transfer_stock(1, 'WH-MBA-01', 'WH-NBO-01', 1);   (run at the same moment)
+--        => no deadlock: the second call just waits for the first. For many repetitions
+--           run:  python app/stress_test.py --mode deadlock
+--
+-- 5c Monitoring queries
+--    SELECT * FROM performance_schema.data_locks\G            -- every lock currently held
+--    SELECT * FROM performance_schema.data_lock_waits\G       -- who waits for whom
+--    SELECT * FROM sys.innodb_lock_waits\G                     -- readable version
+--    SHOW ENGINE INNODB STATUS\G
+--    SELECT * FROM information_schema.INNODB_TRX\G             -- open transactions, rows locked
+--    SHOW GLOBAL STATUS LIKE 'Innodb_deadlocks';              -- NOTE: exists only in some builds/forks; fall back to INNODB STATUS
+--    SET GLOBAL innodb_print_all_deadlocks = ON;              -- log EVERY deadlock to the error log

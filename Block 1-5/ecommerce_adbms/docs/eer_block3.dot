@@ -1,0 +1,116 @@
+digraph ER {
+  graph [rankdir=LR, fontname="Helvetica", labelloc=t, fontsize=20, label="ecommerce_adbms - EER (after Block 3: normalised, BCNF)", nodesep=0.5, ranksep=1.1, pad=0.4];
+  node [shape=plain, fontname="Helvetica", fontsize=11];
+  edge [fontname="Helvetica", fontsize=9, color="#555555"];
+  users [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3">
+    <TR><TD BGCOLOR="#1f3a5f" COLSPAN="2"><FONT COLOR="white"><B>users</B></FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" WIDTH="28"><FONT COLOR="#aa3333"><B>PK</B></FONT></TD><TD ALIGN="LEFT">user_id</TD></TR>
+    <TR><TD ALIGN="LEFT" WIDTH="28"><FONT COLOR="#aa3333"><B>UK</B></FONT></TD><TD ALIGN="LEFT">email</TD></TR>
+    <TR><TD ALIGN="LEFT" WIDTH="28"> </TD><TD ALIGN="LEFT">full_name</TD></TR>
+    <TR><TD ALIGN="LEFT" WIDTH="28"> </TD><TD ALIGN="LEFT">role  ENUM(customer,seller,admin)</TD></TR>
+    <TR><TD ALIGN="LEFT" WIDTH="28"> </TD><TD ALIGN="LEFT">created_at</TD></TR>
+    <TR><TD COLSPAN="2" BGCOLOR="#fff3cd"><I>EER: specialisation customer/seller/admin<br/>implemented as a discriminator (role)</I></TD></TR>
+  </TABLE>>];
+  addresses [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3">
+    <TR><TD BGCOLOR="#1f3a5f" COLSPAN="2"><FONT COLOR="white"><B>addresses</B></FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" WIDTH="28"><FONT COLOR="#aa3333"><B>PK</B></FONT></TD><TD ALIGN="LEFT">address_id</TD></TR>
+    <TR><TD ALIGN="LEFT" WIDTH="28"><FONT COLOR="#aa3333"><B>FK</B></FONT></TD><TD ALIGN="LEFT">user_id</TD></TR>
+    <TR><TD ALIGN="LEFT" WIDTH="28"> </TD><TD ALIGN="LEFT">street</TD></TR>
+    <TR><TD ALIGN="LEFT" WIDTH="28"><FONT COLOR="#aa3333"><B>FK</B></FONT></TD><TD ALIGN="LEFT">city_id</TD></TR>
+    <TR><TD ALIGN="LEFT" WIDTH="28"> </TD><TD ALIGN="LEFT">is_default</TD></TR>
+    <TR><TD ALIGN="LEFT" WIDTH="28"> </TD><TD ALIGN="LEFT">default_owner_id (generated, UNIQUE)</TD></TR>
+  </TABLE>>];
+  countries [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3">
+    <TR><TD BGCOLOR="#1f3a5f" COLSPAN="2"><FONT COLOR="white"><B>countries</B></FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" WIDTH="28"><FONT COLOR="#aa3333"><B>PK</B></FONT></TD><TD ALIGN="LEFT">country_id</TD></TR>
+    <TR><TD ALIGN="LEFT" WIDTH="28"><FONT COLOR="#aa3333"><B>UK</B></FONT></TD><TD ALIGN="LEFT">name</TD></TR>
+  </TABLE>>];
+  cities [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3">
+    <TR><TD BGCOLOR="#1f3a5f" COLSPAN="2"><FONT COLOR="white"><B>cities</B></FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" WIDTH="28"><FONT COLOR="#aa3333"><B>PK</B></FONT></TD><TD ALIGN="LEFT">city_id</TD></TR>
+    <TR><TD ALIGN="LEFT" WIDTH="28"><FONT COLOR="#aa3333"><B>FK</B></FONT></TD><TD ALIGN="LEFT">country_id</TD></TR>
+    <TR><TD ALIGN="LEFT" WIDTH="28"> </TD><TD ALIGN="LEFT">name  (UNIQUE with country)</TD></TR>
+  </TABLE>>];
+  warehouses [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3">
+    <TR><TD BGCOLOR="#1f3a5f" COLSPAN="2"><FONT COLOR="white"><B>warehouses</B></FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" WIDTH="28"><FONT COLOR="#aa3333"><B>PK</B></FONT></TD><TD ALIGN="LEFT">warehouse_code</TD></TR>
+    <TR><TD ALIGN="LEFT" WIDTH="28"> </TD><TD ALIGN="LEFT">name</TD></TR>
+    <TR><TD ALIGN="LEFT" WIDTH="28"><FONT COLOR="#aa3333"><B>FK</B></FONT></TD><TD ALIGN="LEFT">city_id</TD></TR>
+  </TABLE>>];
+  categories [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3">
+    <TR><TD BGCOLOR="#1f3a5f" COLSPAN="2"><FONT COLOR="white"><B>categories</B></FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" WIDTH="28"><FONT COLOR="#aa3333"><B>PK</B></FONT></TD><TD ALIGN="LEFT">category_id</TD></TR>
+    <TR><TD ALIGN="LEFT" WIDTH="28"><FONT COLOR="#aa3333"><B>UK</B></FONT></TD><TD ALIGN="LEFT">name</TD></TR>
+    <TR><TD ALIGN="LEFT" WIDTH="28"><FONT COLOR="#aa3333"><B>FK</B></FONT></TD><TD ALIGN="LEFT">parent_category_id (self)</TD></TR>
+  </TABLE>>];
+  products [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3">
+    <TR><TD BGCOLOR="#1f3a5f" COLSPAN="2"><FONT COLOR="white"><B>products</B></FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" WIDTH="28"><FONT COLOR="#aa3333"><B>PK</B></FONT></TD><TD ALIGN="LEFT">product_id</TD></TR>
+    <TR><TD ALIGN="LEFT" WIDTH="28"><FONT COLOR="#aa3333"><B>FK</B></FONT></TD><TD ALIGN="LEFT">category_id</TD></TR>
+    <TR><TD ALIGN="LEFT" WIDTH="28"><FONT COLOR="#aa3333"><B>UK</B></FONT></TD><TD ALIGN="LEFT">sku</TD></TR>
+    <TR><TD ALIGN="LEFT" WIDTH="28"> </TD><TD ALIGN="LEFT">name</TD></TR>
+    <TR><TD ALIGN="LEFT" WIDTH="28"> </TD><TD ALIGN="LEFT">base_price</TD></TR>
+    <TR><TD ALIGN="LEFT" WIDTH="28"> </TD><TD ALIGN="LEFT">is_active</TD></TR>
+  </TABLE>>];
+  inventory [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3">
+    <TR><TD BGCOLOR="#1f3a5f" COLSPAN="2"><FONT COLOR="white"><B>inventory</B></FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" WIDTH="28"><FONT COLOR="#aa3333"><B>PK</B></FONT></TD><TD ALIGN="LEFT">inventory_id</TD></TR>
+    <TR><TD ALIGN="LEFT" WIDTH="28"><FONT COLOR="#aa3333"><B>FK</B></FONT></TD><TD ALIGN="LEFT">product_id</TD></TR>
+    <TR><TD ALIGN="LEFT" WIDTH="28"><FONT COLOR="#aa3333"><B>FK</B></FONT></TD><TD ALIGN="LEFT">warehouse_code</TD></TR>
+    <TR><TD ALIGN="LEFT" WIDTH="28"> </TD><TD ALIGN="LEFT">quantity_available</TD></TR>
+    <TR><TD ALIGN="LEFT" WIDTH="28"> </TD><TD ALIGN="LEFT">reorder_level</TD></TR>
+    <TR><TD COLSPAN="2" BGCOLOR="#fff3cd"><I>UNIQUE (product_id, warehouse_code)</I></TD></TR>
+  </TABLE>>];
+  orders [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3">
+    <TR><TD BGCOLOR="#1f3a5f" COLSPAN="2"><FONT COLOR="white"><B>orders</B></FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" WIDTH="28"><FONT COLOR="#aa3333"><B>PK</B></FONT></TD><TD ALIGN="LEFT">order_id</TD></TR>
+    <TR><TD ALIGN="LEFT" WIDTH="28"><FONT COLOR="#aa3333"><B>FK</B></FONT></TD><TD ALIGN="LEFT">user_id</TD></TR>
+    <TR><TD ALIGN="LEFT" WIDTH="28"><FONT COLOR="#aa3333"><B>FK</B></FONT></TD><TD ALIGN="LEFT">shipping_address_id</TD></TR>
+    <TR><TD ALIGN="LEFT" WIDTH="28"> </TD><TD ALIGN="LEFT">order_status</TD></TR>
+    <TR><TD ALIGN="LEFT" WIDTH="28"> </TD><TD ALIGN="LEFT">order_date</TD></TR>
+    <TR><TD ALIGN="LEFT" WIDTH="28"> </TD><TD ALIGN="LEFT">total_amount  (derived)</TD></TR>
+    <TR><TD COLSPAN="2" BGCOLOR="#fff3cd"><I>FK (shipping_address_id, user_id) &#8594; addresses</I></TD></TR>
+  </TABLE>>];
+  order_items [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3">
+    <TR><TD BGCOLOR="#1f3a5f" COLSPAN="2"><FONT COLOR="white"><B>order_items</B></FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" WIDTH="28"><FONT COLOR="#aa3333"><B>PK</B></FONT></TD><TD ALIGN="LEFT">order_item_id</TD></TR>
+    <TR><TD ALIGN="LEFT" WIDTH="28"><FONT COLOR="#aa3333"><B>FK</B></FONT></TD><TD ALIGN="LEFT">order_id</TD></TR>
+    <TR><TD ALIGN="LEFT" WIDTH="28"><FONT COLOR="#aa3333"><B>FK</B></FONT></TD><TD ALIGN="LEFT">product_id</TD></TR>
+    <TR><TD ALIGN="LEFT" WIDTH="28"> </TD><TD ALIGN="LEFT">quantity</TD></TR>
+    <TR><TD ALIGN="LEFT" WIDTH="28"> </TD><TD ALIGN="LEFT">unit_price  (price snapshot)</TD></TR>
+    <TR><TD COLSPAN="2" BGCOLOR="#fff3cd"><I>UNIQUE (order_id, product_id)</I></TD></TR>
+  </TABLE>>];
+  payments [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3">
+    <TR><TD BGCOLOR="#1f3a5f" COLSPAN="2"><FONT COLOR="white"><B>payments</B></FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" WIDTH="28"><FONT COLOR="#aa3333"><B>PK</B></FONT></TD><TD ALIGN="LEFT">payment_id</TD></TR>
+    <TR><TD ALIGN="LEFT" WIDTH="28"><FONT COLOR="#aa3333"><B>FK</B></FONT></TD><TD ALIGN="LEFT">order_id</TD></TR>
+    <TR><TD ALIGN="LEFT" WIDTH="28"> </TD><TD ALIGN="LEFT">payment_method</TD></TR>
+    <TR><TD ALIGN="LEFT" WIDTH="28"> </TD><TD ALIGN="LEFT">payment_status</TD></TR>
+    <TR><TD ALIGN="LEFT" WIDTH="28"> </TD><TD ALIGN="LEFT">amount</TD></TR>
+    <TR><TD ALIGN="LEFT" WIDTH="28"> </TD><TD ALIGN="LEFT">paid_at</TD></TR>
+  </TABLE>>];
+  users -> addresses [dir=both arrowtail=tee arrowhead=crow label="1 : N" style=solid];
+  users -> orders [dir=both arrowtail=tee arrowhead=crow label="1 : N" style=solid];
+  addresses -> orders [dir=both arrowtail=tee arrowhead=crow label="1 : N" style=solid];
+  categories -> categories [dir=both arrowtail=tee arrowhead=crow label="parent 1 : N"];
+  categories -> products [dir=both arrowtail=tee arrowhead=crow label="1 : N" style=solid];
+  products -> inventory [dir=both arrowtail=tee arrowhead=crow label="1 : N" style=solid];
+  products -> order_items [dir=both arrowtail=tee arrowhead=crow label="1 : N" style=solid];
+  orders -> order_items [dir=both arrowtail=tee arrowhead=crow label="1 : N" style=solid];
+  orders -> payments [dir=both arrowtail=tee arrowhead=crow label="1 : N" style=solid];
+  countries -> cities [dir=both arrowtail=tee arrowhead=crow label="1 : N" style=solid];
+  cities -> addresses [dir=both arrowtail=tee arrowhead=crow label="1 : N" style=solid];
+  cities -> warehouses [dir=both arrowtail=tee arrowhead=crow label="1 : N" style=solid];
+  warehouses -> inventory [dir=both arrowtail=tee arrowhead=crow label="1 : N" style=solid];
+  inventory_audit [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3">
+    <TR><TD BGCOLOR="#7a7a7a" COLSPAN="2"><FONT COLOR="white"><B>inventory_audit</B></FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" WIDTH="28"><FONT COLOR="#aa3333"><B>PK</B></FONT></TD><TD ALIGN="LEFT">audit_id</TD></TR>
+    <TR><TD ALIGN="LEFT" WIDTH="28"> </TD><TD ALIGN="LEFT">inventory_id (no FK)</TD></TR>
+    <TR><TD ALIGN="LEFT" WIDTH="28"> </TD><TD ALIGN="LEFT">old_quantity</TD></TR>
+    <TR><TD ALIGN="LEFT" WIDTH="28"> </TD><TD ALIGN="LEFT">new_quantity</TD></TR>
+    <TR><TD ALIGN="LEFT" WIDTH="28"> </TD><TD ALIGN="LEFT">changed_by</TD></TR>
+    <TR><TD ALIGN="LEFT" WIDTH="28"> </TD><TD ALIGN="LEFT">changed_at</TD></TR>
+    <TR><TD COLSPAN="2" BGCOLOR="#fff3cd"><I>Block 2 trigger log; deliberately<br/>no FK so it outlives the data</I></TD></TR>
+  </TABLE>>];
+  inventory -> inventory_audit [style=dashed arrowhead=open label="trigger"];
+}
